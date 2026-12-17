@@ -3,8 +3,11 @@
 #include <plugin.h>
 #include <CPed.h>
 #include <CTimer.h>
+#include "GrabAnimations.h"
+#include "GrabHands.h"
 #include <memory>
 #include <atomic>
+#include <cmath>
 
 /**
  * Shared context for grab system - enables safe cross-task communication
@@ -81,8 +84,12 @@ private:
     
     float m_fInitialDistance = 0.0f;
     float m_fAnimationSkip = 0.0f;
+    float m_fGrabHeading = 0.0f;
+    GrabHands::VictimShape m_victimShape;
+    float m_fHoldDistance = 0.0f;
     
     uint32_t m_nStartTime = 0;
+    uint32_t m_nReleaseTime = 0;
     uint32_t m_nTimeoutMs = 10000;  // 10 second timeout
     
     bool m_bGrabberActive = false;
@@ -125,7 +132,16 @@ public:
         m_pVictim = victim;
         m_fInitialDistance = distance;
         m_fAnimationSkip = CalculateAnimSkip(distance);
+        m_victimShape = GrabHands::MeasureVictim(victim);
+        m_fHoldDistance = GrabHands::GetHoldDistance(m_victimShape);
         
+        if (grabber && victim) {
+            const CVector toVictim = victim->GetPosition() - grabber->GetPosition();
+            m_fGrabHeading = distance > 0.01f
+                ? std::atan2(-toVictim.x, toVictim.y)
+                : grabber->m_fHeadingCurrent;
+        }
+
         if (grabber) {
             grabber->RegisterReference(reinterpret_cast<CEntity**>(&m_pGrabber));
         }
@@ -214,6 +230,7 @@ public:
             m_phase = eGrabPhase::ACTION;
             m_bGrabberActionComplete = false;
             m_bVictimActionComplete = false;
+            m_bHitConnected = false;
             if (action == eGrabAction::ESCAPE) {
                 m_bEscapeStarted = true;
             }
@@ -362,6 +379,22 @@ public:
     }
     [[nodiscard]] bool IsAborted() const { return m_bAborted; }
 
+    // After a manual release the victim stays put until the push reaches them
+    [[nodiscard]] bool IsWaitingForPush() const {
+        return m_endReason == eGrabEndReason::MANUAL_RELEASE
+            && ArePedsValid()
+            && CTimer::m_snTimeInMilliseconds - m_nReleaseTime < GrabAnimations::RELEASE_PUSH_DELAY_MS;
+    }
+
+    // The peds overlap while they hold each other. If they could collide right after the
+    // push, the game would separate them in a single frame.
+    [[nodiscard]] bool IsPushSeparatingPeds() const {
+        return m_endReason == eGrabEndReason::MANUAL_RELEASE
+            && ArePedsValid()
+            && CTimer::m_snTimeInMilliseconds - m_nReleaseTime < PUSH_SEPARATION_TIMEOUT_MS
+            && (m_pVictim->GetPosition() - m_pGrabber->GetPosition()).Magnitude2D() < PED_COLLISION_DISTANCE;
+    }
+
     // Release handling
     void Release(eGrabEndReason reason = eGrabEndReason::MANUAL_RELEASE) {
         if (HasEnded()) {
@@ -370,6 +403,7 @@ public:
 
         m_endType = eGrabEndType::SOFT_RELEASE;
         m_endReason = reason;
+        m_nReleaseTime = CTimer::m_snTimeInMilliseconds;
         m_phase = eGrabPhase::RELEASING;
     }
 
@@ -378,6 +412,12 @@ public:
     [[nodiscard]] CPed* GetVictim() const { return m_pVictim; }
     [[nodiscard]] float GetInitialDistance() const { return m_fInitialDistance; }
     [[nodiscard]] float GetAnimationSkip() const { return m_fAnimationSkip; }
+    // Heading from grabber to victim when the grab started. The grabber turns to it
+    // during the reach, and the victim is placed along it.
+    [[nodiscard]] float GetGrabHeading() const { return m_fGrabHeading; }
+    [[nodiscard]] const GrabHands::VictimShape& GetVictimShape() const { return m_victimShape; }
+    // Distance between the peds while held, depends on the victim's build
+    [[nodiscard]] float GetHoldDistance() const { return m_fHoldDistance; }
 
 private:
     static void RegisterEntityReference(CEntity*& entity) {
@@ -438,6 +478,8 @@ private:
         }
     }
 
+    static constexpr float PED_COLLISION_DISTANCE = 0.8f;
+    static constexpr uint32_t PUSH_SEPARATION_TIMEOUT_MS = 600;    // shorter than the grab cooldown
     static constexpr float GRAB_RANGE = 1.5f;
     static constexpr float REACH_END_PROGRESS = 0.6f;
 

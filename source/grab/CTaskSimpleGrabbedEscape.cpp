@@ -227,8 +227,8 @@ void CTaskSimpleGrabbedEscape::PositionVictim(CPed* ped) const
     float cosH = std::cos(heading);
 
     CVector victimPos;
-    victimPos.x = grabberPos.x + (-sinH * GrabAnimations::FINAL_OFFSET_FORWARD);
-    victimPos.y = grabberPos.y + (cosH * GrabAnimations::FINAL_OFFSET_FORWARD);
+    victimPos.x = grabberPos.x + (-sinH * m_pContext->GetHoldDistance());
+    victimPos.y = grabberPos.y + (cosH * m_pContext->GetHoldDistance());
     victimPos.z = grabberPos.z + GrabAnimations::OFFSET_Z;
 
     ped->SetPosn(victimPos);

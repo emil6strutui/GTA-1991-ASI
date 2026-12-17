@@ -36,5 +36,6 @@ public:
 private:
     void StartIdleAnimation(CPed* ped);
     void Cleanup();
+    static void AnimDeletedCB(CAnimBlendAssociation* anim, void* data);
     void PositionVictim(CPed* ped) const;
 };

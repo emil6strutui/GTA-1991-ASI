@@ -17,6 +17,11 @@ private:
     bool m_bFinished = false;
     bool m_bAnimFinished = false;
     bool m_bStarted = false;
+    bool m_bPullStarted = false;
+    float m_fProgress = 0.0f;       // 0..1 through the reach animation, survives it being cut off
+    float m_fPull = 0.0f;           // 0 = not pulled yet, 1 = at the hold distance
+    float m_fPullOrigin = 0.0f;
+    float m_fStartHeading = 0.0f;
     bool m_bCollisionDisabled = false;
 
 public:
@@ -36,8 +41,12 @@ public:
     bool IsFinished() const { return m_bFinished; }
 
 private:
-    void StartAnimation(CPed* ped);
+    [[nodiscard]] bool StartAnimation(CPed* ped);
     void Cleanup();
+    void UpdatePull();
     void PositionVictim(CPed* ped) const;
+    [[nodiscard]] float GetApproach() const;
+    void FaceGrabber(CPed* ped) const;
+    void OnReachFinished();
     static void AnimFinishedCB(CAnimBlendAssociation* anim, void* data);
 };

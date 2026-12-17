@@ -70,6 +70,10 @@ bool CTaskSimpleGrabbedHeld::ProcessPed(CPed* ped)
         return true;
     }
 
+    if (m_pContext && m_pContext->IsWaitingForPush()) {
+        return false;
+    }
+
     // Validate context
     if (!m_pContext || !m_pContext->IsValid()) {
         Cleanup();
@@ -126,6 +130,15 @@ void CTaskSimpleGrabbedHeld::StartIdleAnimation(CPed* ped)
 
     if (m_pAnim) {
         m_pAnim->ReferenceAnimBlock();
+        m_pAnim->SetDeleteCallback(AnimDeletedCB, this);
+    }
+}
+
+// Another animation can fade the idle out and delete it while we still hold it.
+void CTaskSimpleGrabbedHeld::AnimDeletedCB(CAnimBlendAssociation*, void* data)
+{
+    if (auto* task = static_cast<CTaskSimpleGrabbedHeld*>(data)) {
+        task->m_pAnim = nullptr;
     }
 }
 
@@ -158,8 +171,8 @@ void CTaskSimpleGrabbedHeld::PositionVictim(CPed* ped) const
     float cosH = std::cos(heading);
 
     CVector victimPos;
-    victimPos.x = grabberPos.x + (-sinH * GrabAnimations::FINAL_OFFSET_FORWARD);
-    victimPos.y = grabberPos.y + (cosH * GrabAnimations::FINAL_OFFSET_FORWARD);
+    victimPos.x = grabberPos.x + (-sinH * m_pContext->GetHoldDistance());
+    victimPos.y = grabberPos.y + (cosH * m_pContext->GetHoldDistance());
     victimPos.z = grabberPos.z + GrabAnimations::OFFSET_Z;
 
     ped->SetPosn(victimPos);

@@ -91,6 +91,15 @@ void CTaskSimpleGrabHold::StartIdleAnimation(CPed* ped)
 
     if (m_pAnim) {
         m_pAnim->ReferenceAnimBlock();
+        m_pAnim->SetDeleteCallback(AnimDeletedCB, this);
+    }
+}
+
+// Another animation can fade the idle out and delete it while we still hold it.
+void CTaskSimpleGrabHold::AnimDeletedCB(CAnimBlendAssociation*, void* data)
+{
+    if (auto* task = static_cast<CTaskSimpleGrabHold*>(data)) {
+        task->m_pAnim = nullptr;
     }
 }
 

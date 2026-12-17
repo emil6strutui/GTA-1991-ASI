@@ -39,6 +39,9 @@
     <ClCompile Include="source\grab\CGrabSystem.cpp">
       <Filter>source\grab</Filter>
     </ClCompile>
+    <ClCompile Include="source\grab\GrabHands.cpp">
+      <Filter>source\grab</Filter>
+    </ClCompile>
     <ClCompile Include="source\ButtonIcons.cpp">
       <Filter>source\button-icons</Filter>
     </ClCompile>
@@ -102,6 +105,9 @@
       <Filter>source\keybindings</Filter>
     </ClInclude>
     <ClInclude Include="source\grab\CGrabSystem.h">
+      <Filter>source\grab</Filter>
+    </ClInclude>
+    <ClInclude Include="source\grab\GrabHands.h">
       <Filter>source\grab</Filter>
     </ClInclude>
     <ClInclude Include="source\GInputAPI.h">

@@ -34,7 +34,7 @@ public:
     bool IsFinished() const { return m_bFinished; }
 
 private:
-    void StartAnimation(CPed* ped);
+    [[nodiscard]] bool StartAnimation(CPed* ped);
     void Cleanup();
     static void AnimFinishedCB(CAnimBlendAssociation* anim, void* data);
 };

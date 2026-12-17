@@ -96,8 +96,14 @@ bool CTaskSimpleGrabAction::ProcessPed(CPed* ped)
 
     // Start animation on first process
     if (!m_bStarted) {
-        StartAnimation(ped);
         m_bStarted = true;
+        if (!StartAnimation(ped)) {
+            // No finish callback will come, so signal completion here or the
+            // action phase never ends.
+            m_bFinished = true;
+            m_pContext->OnGrabberActionComplete();
+            return true;
+        }
     }
 
     // Check if the punch connects during the action animation
@@ -113,23 +119,20 @@ bool CTaskSimpleGrabAction::ProcessPed(CPed* ped)
     return false;
 }
 
-void CTaskSimpleGrabAction::StartAnimation(CPed* ped)
+bool CTaskSimpleGrabAction::StartAnimation(CPed* ped)
 {
     if (!ped || !ped->m_pRwClump) {
-        m_bFinished = true;
-        return;
+        return false;
     }
 
     const char* animName = GetAnimationName();
     if (!animName) {
-        m_bFinished = true;
-        return;
+        return false;
     }
 
     CAnimBlendHierarchy* hier = GrabAnimations::GetAnimation(animName);
     if (!hier) {
-        m_bFinished = true;
-        return;
+        return false;
     }
 
     m_pAnim = CAnimManager::BlendAnimation(
@@ -142,9 +145,10 @@ void CTaskSimpleGrabAction::StartAnimation(CPed* ped)
     if (m_pAnim) {
         m_pAnim->ReferenceAnimBlock();
         m_pAnim->SetFinishCallback(AnimFinishedCB, this);
-    } else {
-        m_bFinished = true;
+        return true;
     }
+
+    return false;
 }
 
 void CTaskSimpleGrabAction::CheckHitTrigger(CPed* ped)
@@ -153,9 +157,9 @@ void CTaskSimpleGrabAction::CheckHitTrigger(CPed* ped)
         return;
     }
 
-    // Calculate the 60% mark of the animation
-    float totalTime = m_pAnim->m_pHierarchy->m_fTotalTime;
-    float hitTime = totalTime * 0.6f;
+    const float hitTime = m_action == CGrabContext::eGrabAction::JAB
+        ? GrabAnimations::JAB_HIT_TIME
+        : m_pAnim->m_pHierarchy->m_fTotalTime * 0.6f;
 
     // Frame-crossing detection: did we cross the hit point THIS frame?
     // Same pattern as TaskSimpleThrowProjectile in the game
