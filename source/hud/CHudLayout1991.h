@@ -32,6 +32,9 @@ struct CHudLayout1991 {
     // Curve smoothness and edge anti-aliasing are set in CDrawing1991.h.
 
     // Stat bars - colors
+    CRGBA staminaFG = CRGBA(204, 168, 40, 255);
+    CRGBA staminaBG = CRGBA(84, 68, 16, 180);
+    CRGBA staminaExhaustedFG = CRGBA(122, 104, 48, 255); // recovering, can't start a sprint yet
     CRGBA healthFG = CRGBA(0, 104, 131, 255);
     CRGBA healthBG = CRGBA(0, 52, 54, 180);
     CRGBA armorFG = CRGBA(225, 225, 225, 255);
@@ -72,6 +75,7 @@ struct CHudLayout1991 {
     bool showMoney = true;
     bool showWeapon = true;
     bool showAmmo = true;
+    bool showStaminaBar = true;
     bool showHealthBar = true;
     bool showArmorBar = true;
     bool showBreathBar = true;

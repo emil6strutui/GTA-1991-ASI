@@ -111,6 +111,17 @@ namespace CHud1991
         DrawRoundedBar(x, y, w, h, percent, fg, bg);
     }
 
+    static void DrawStatBar(int slot, float percent, CRGBA fg, CRGBA bg)
+    {
+        float w = Screen::StretchY(HudLayout.barWidth);
+        float h = Screen::StretchY(HudLayout.barHeight);
+        float x = Screen::GetBarX(w);
+        float y = Screen::StretchY(GetBarSlotY(slot));
+        float border = Screen::StretchY(HudLayout.barBorderWidth);
+
+        DrawRoundedBarWithBorder(x, y, w, h, percent, fg, bg, border, HudLayout.barBorderColor);
+    }
+
     struct RadarViewportGeometry
     {
         float left;
@@ -668,7 +679,36 @@ namespace CHud1991
         CHud::DrawAmmo(ped, x, y, alpha);
     }
 
-    static void __cdecl DrawHealthBar(int playerId, int, int)
+    // The stamina bar sits above the health bar and pushes the others down.
+    static int GetHealthBarSlot()
+    {
+        return HudLayout.showStaminaBar ? 1 : 0;
+    }
+
+    static void DrawStaminaBar(int playerId)
+    {
+        if (!HudLayout.showStaminaBar)
+            return;
+
+        CPlayerPed *player = FindPlayerPed(playerId);
+        if (!player || !player->m_pPlayerData)
+            return;
+
+        // A sprint can only start while the energy is above zero, but once started it
+        // runs down to this value (CPlayerPed::HandleSprintEnergy, 0x60A550). The bar
+        // covers the whole range, so it is empty exactly when the player stops sprinting.
+        constexpr float minEnergy = -150.0f;
+        float energy = player->m_pPlayerData->m_fTimeCanRun;
+        float maxEnergy = CStats::GetFatAndMuscleModifier(STAT_MOD_TIME_CAN_RUN);
+
+        // Same test as CPlayerPed::ControlButtonSprint (0x60A610)
+        bool canSprint = energy > 0.0f || player->m_pPlayerData->m_fMoveSpeed > 0.0f;
+
+        DrawStatBar(0, (energy - minEnergy) / (maxEnergy - minEnergy) * 100.0f,
+                    canSprint ? HudLayout.staminaFG : HudLayout.staminaExhaustedFG, HudLayout.staminaBG);
+    }
+
+    static void DrawHealthBar(int playerId)
     {
         if (!HudLayout.showHealthBar)
             return;
@@ -687,14 +727,15 @@ namespace CHud1991
         if (maxHealth <= 0)
             maxHealth = 100.0f;
 
-        float w = Screen::StretchY(HudLayout.barWidth);
-        float h = Screen::StretchY(HudLayout.barHeight);
-        float x = Screen::GetBarX(w);
-        float y = Screen::StretchY(GetBarSlotY(0)); // Always slot 0
-        float border = Screen::StretchY(HudLayout.barBorderWidth);
+        DrawStatBar(GetHealthBarSlot(), (health / maxHealth) * 100.0f, HudLayout.healthFG, HudLayout.healthBG);
+    }
 
-        DrawRoundedBarWithBorder(x, y, w, h, (health / maxHealth) * 100.0f,
-                                 HudLayout.healthFG, HudLayout.healthBG, border, HudLayout.barBorderColor);
+    // Replaces CHud::RenderHealthBar. The game has no stamina bar of its own, so it
+    // is drawn here, where it appears and hides together with the health bar.
+    static void __cdecl DrawStaminaAndHealthBars(int playerId, int, int)
+    {
+        DrawStaminaBar(playerId);
+        DrawHealthBar(playerId);
     }
 
     // Same armour threshold as CHud::RenderArmorBar. Flashing is left out so the
@@ -716,14 +757,7 @@ namespace CHud1991
         if (maxArmor <= 0)
             maxArmor = 100.0f;
 
-        float w = Screen::StretchY(HudLayout.barWidth);
-        float h = Screen::StretchY(HudLayout.barHeight);
-        float x = Screen::GetBarX(w);
-        float y = Screen::StretchY(GetBarSlotY(1)); // Slot 1 (after health)
-        float border = Screen::StretchY(HudLayout.barBorderWidth);
-
-        DrawRoundedBarWithBorder(x, y, w, h, (player->m_fArmour / maxArmor) * 100.0f,
-                                 HudLayout.armorFG, HudLayout.armorBG, border, HudLayout.barBorderColor);
+        DrawStatBar(GetHealthBarSlot() + 1, (player->m_fArmour / maxArmor) * 100.0f, HudLayout.armorFG, HudLayout.armorBG);
     }
 
     static void __cdecl DrawBreathBar(int playerId, int, int)
@@ -742,17 +776,10 @@ namespace CHud1991
         if (maxBreath <= 0)
             maxBreath = 100.0f;
 
-        // Slot 2 if armor visible, slot 1 if not
-        int slot = IsArmorBarShown(player) ? 2 : 1;
+        // Below the armor bar if it is visible, below the health bar if not
+        int slot = GetHealthBarSlot() + (IsArmorBarShown(player) ? 2 : 1);
 
-        float w = Screen::StretchY(HudLayout.barWidth);
-        float h = Screen::StretchY(HudLayout.barHeight);
-        float x = Screen::GetBarX(w);
-        float y = Screen::StretchY(GetBarSlotY(slot));
-        float border = Screen::StretchY(HudLayout.barBorderWidth);
-
-        DrawRoundedBarWithBorder(x, y, w, h, (breath / maxBreath) * 100.0f,
-                                 HudLayout.breathFG, HudLayout.breathBG, border, HudLayout.barBorderColor);
+        DrawStatBar(slot, (breath / maxBreath) * 100.0f, HudLayout.breathFG, HudLayout.breathBG);
     }
 
     // One frame of the wanted display fade, as CHud::DrawWanted (0x58D9A0,
@@ -845,7 +872,7 @@ namespace CHud1991
         patch::RedirectCall(0x58F944, DrawWeaponIcon);
         patch::RedirectCall(0x58FA25, DrawAmmo);
 
-        patch::RedirectJump(0x589270, DrawHealthBar);
+        patch::RedirectJump(0x589270, DrawStaminaAndHealthBars);
         patch::RedirectJump(0x5890A0, DrawArmorBar);
         patch::RedirectJump(0x589190, DrawBreathBar);
 
