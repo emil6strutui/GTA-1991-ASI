@@ -266,6 +266,12 @@ namespace CGrabSystem
             return false;
         }
 
+        // The ped state above stays idle while the player is knocked down, so look for the
+        // knockdown itself. A grab would take its place and put the player back on their feet.
+        if (intel.m_TaskMgr.FindActiveTaskByType(TASK_COMPLEX_FALL_AND_GET_UP)) {
+            return false;
+        }
+
         return true;
     }
 
