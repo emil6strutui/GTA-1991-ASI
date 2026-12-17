@@ -151,6 +151,12 @@ namespace CPostGrabReaction
         );
         damageCalc.ComputeDamageResponse(victim, *response, bSpeak);
 
+        // Dying is a reaction the game has to handle: without this event the victim
+        // is only killed later by the zero-health fallback, with no killer credited.
+        if (victim->m_fHealth <= 0.0f && victim->m_pIntelligence) {
+            EventGroup_Add(&victim->m_pIntelligence->m_eventGroup, eventBuffer, false);
+        }
+
         ReportCrime(/*CRIME_DAMAGED_PED*/ 2, reinterpret_cast<CEntity*>(victim), attacker);
         CleanUpEventDamageSourceRef(eventBuffer);
         return true;

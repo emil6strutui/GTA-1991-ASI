@@ -36,11 +36,16 @@ namespace GrabAnimations
     static constexpr const char* ANIM_GRABBED_UPPERCUT = "Fight_grabbed_stom";
 
     // Positioning constants
-    static constexpr float START_OFFSET_FORWARD = 1.6f;
-    static constexpr float FINAL_OFFSET_FORWARD = 0.5f;
+    static constexpr float FINAL_OFFSET_FORWARD = 0.5f;     // when the chest can't be measured
     static constexpr float OFFSET_Z = 0.0f;
-    static constexpr float START_BLEND_DELTA = 1000.0f;
+    static constexpr float START_BLEND_DELTA = 8.0f;
     static constexpr float ESCAPE_BREAK_ANIM_SPEED = 0.8f;
+    static constexpr float RELEASE_ANIM_SPEED = 1.2f;
+
+    // When the hands meet the victim, in seconds into the grabber's animation
+    static constexpr float JAB_HIT_TIME = 0.37f;
+    static constexpr float RELEASE_PUSH_TIME = 0.19f;
+    static constexpr uint32_t RELEASE_PUSH_DELAY_MS = static_cast<uint32_t>(RELEASE_PUSH_TIME / RELEASE_ANIM_SPEED * 1000.0f);
 
     // CDefaultAnimCallback::DefaultAnimCB - does nothing (just retn)
     static auto DefaultAnimCB = reinterpret_cast<void(*)(CAnimBlendAssociation*, void*)>(0x4D1390);
@@ -165,6 +170,28 @@ namespace GrabAnimations
             ANIM_DEFAULT_IDLE_STANCE,
             blendDelta
         );
+    }
+
+    /**
+     * Fade out partial animations, such as a ped looking around before crossing a
+     * road. They hide full-body animations completely, and BlendAnimation only
+     * fades out animations of the same kind as the new one.
+     */
+    inline void FadeOutPartialAnimations(CPed* ped, float blendDelta) {
+        if (!ped || !ped->m_pRwClump) {
+            return;
+        }
+
+        for (auto* anim = RpAnimBlendClumpGetFirstAssociation(ped->m_pRwClump, ANIMATION_PARTIAL); anim;
+            anim = RpAnimBlendGetNextAssociation(anim, ANIMATION_PARTIAL)) {
+            // These don't hide anything: held items and facial animations
+            if (anim->m_nFlags & (ANIMATION_ADD_TO_BLEND | ANIMATION_INDESTRUCTIBLE)) {
+                continue;
+            }
+
+            anim->m_fBlendDelta = std::min(anim->m_fBlendDelta, -blendDelta);
+            anim->m_nFlags |= ANIMATION_FREEZE_LAST_FRAME; // really: delete once faded out
+        }
     }
 
     /**

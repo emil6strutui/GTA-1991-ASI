@@ -1,6 +1,7 @@
 #include "CGrabSystem.h"
 #include "CTaskComplexGrab.h"
 #include "GrabContext.h"
+#include "GrabHands.h"
 
 #include <plugin.h>
 #include <CPad.h>
@@ -18,7 +19,8 @@ namespace CGrabSystem
 {
     namespace {
         constexpr uint32_t GRAB_RESTART_COOLDOWN_MS = 800;
-        uint32_t s_nextGrabStartTime = 0;
+        uint32_t s_lastGrabReleaseTime = 0;
+        GrabContextPtr s_releasedGrab;  // its destructor lets the two peds collide again
 
         std::list<CPed*> s_escapedVictims;
 
@@ -55,17 +57,18 @@ namespace CGrabSystem
                 CleanUpPedReference(ped);
             }
             s_escapedVictims.clear();
+            s_releasedGrab.reset();
+            GrabHands::Reset();
         }
 
         bool IsGrabStartCoolingDown() {
-            return CTimer::m_snTimeInMilliseconds < s_nextGrabStartTime;
+            // Compare elapsed time, not a deadline: loading a save can move the
+            // game clock back, which would leave a deadline far in the future.
+            return CTimer::m_snTimeInMilliseconds - s_lastGrabReleaseTime < GRAB_RESTART_COOLDOWN_MS;
         }
 
         void BlockGrabStartBriefly() {
-            s_nextGrabStartTime = std::max(
-                s_nextGrabStartTime,
-                CTimer::m_snTimeInMilliseconds + GRAB_RESTART_COOLDOWN_MS
-            );
+            s_lastGrabReleaseTime = CTimer::m_snTimeInMilliseconds;
         }
 
         bool CanTakeGrabberResponseSlot(CPlayerPed* player) {
@@ -277,6 +280,7 @@ namespace CGrabSystem
         }
 
         ForceAbortSecondaryGrabConflicts(player);
+        s_releasedGrab.reset();
 
         auto* grabTask = new CTaskComplexGrab();
         CTaskManager* taskMgr = &player->m_pIntelligence->m_TaskMgr;
@@ -301,6 +305,14 @@ namespace CGrabSystem
     static void OnGameProcess()
     {
         PruneEscapedVictims();
+
+        CPlayerPed* grabber = GetPlayer();
+        const auto* activeGrab = GetPlayerGrabTask(grabber);
+        GrabHands::Update(grabber, activeGrab ? activeGrab->GetContext().get() : nullptr);
+
+        if (s_releasedGrab && !s_releasedGrab->IsPushSeparatingPeds()) {
+            s_releasedGrab.reset();
+        }
 
         if (s_debugCountdown > 0) {
             s_debugCountdown--;
@@ -358,6 +370,7 @@ namespace CGrabSystem
                 phase == CGrabContext::eGrabPhase::ACTION ||
                 phase == CGrabContext::eGrabPhase::REACHING) {
                 existingGrab->ReleaseVictim();
+                s_releasedGrab = existingGrab->GetContext();
                 BlockGrabStartBriefly();
                 return;
             }

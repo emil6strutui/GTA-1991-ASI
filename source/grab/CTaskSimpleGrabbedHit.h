@@ -41,7 +41,7 @@ public:
     [[nodiscard]] bool IsFinished() const { return m_bFinished; }
 
 private:
-    void StartAnimation(CPed* ped);
+    [[nodiscard]] bool StartAnimation(CPed* ped);
     void CheckDamageTrigger(CPed* ped);
     void FinishEarly();
     void Cleanup();

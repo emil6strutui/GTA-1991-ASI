@@ -151,6 +151,10 @@ CTask* CTaskComplexGrabbed::ControlSubTask(CPed* ped)
 
     const auto phase = m_pContext->GetPhase();
 
+    if (m_pSubTask && m_pSubTask->GetId() == CGrabContext::TASK_SIMPLE_GRABBED_HELD && m_pContext->IsWaitingForPush()) {
+        return m_pSubTask;
+    }
+
     // Check for release/finish first so abort-driven cleanup still gets a fallback reaction.
     if (phase == CGrabContext::eGrabPhase::RELEASING || phase == CGrabContext::eGrabPhase::FINISHED) {
         Cleanup(ped);

@@ -40,7 +40,7 @@ public:
     [[nodiscard]] CGrabContext::eGrabAction GetAction() const { return m_action; }
 
 private:
-    void StartAnimation(CPed* ped);
+    [[nodiscard]] bool StartAnimation(CPed* ped);
     void CheckHitTrigger(CPed* ped);
     void FinishEarly(CPed* ped);
     void Cleanup();

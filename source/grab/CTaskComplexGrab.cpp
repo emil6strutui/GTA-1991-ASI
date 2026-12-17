@@ -47,6 +47,16 @@ namespace {
         return GetEventSourceEntity(event) != reinterpret_cast<CEntity*>(grabber);
     }
 
+    // The game can only make the grabber fall or swim once the grab is out of the way
+    bool IsGrabberLosingGround(CEvent* event) {
+        if (!event) {
+            return false;
+        }
+
+        const auto type = GetEventType(event);
+        return type == EVENT_IN_AIR || type == EVENT_IN_WATER || type == EVENT_STUCK_IN_AIR;
+    }
+
     bool IsScriptedEscapeDamageToGrabber(const GrabContextPtr& context, CPed* grabber, CEvent* event) {
         if (!context || !grabber || !event || GetEventType(event) != EVENT_DAMAGE || !context->IsEscapeInProgress()) {
             return false;
@@ -238,11 +248,12 @@ CTaskComplexGrab::~CTaskComplexGrab()
 
 bool CTaskComplexGrab::MakeAbortable(CPed* ped, eAbortPriority priority, CEvent* event)
 {
-    if (m_pContext
-        && !m_pContext->HasEnded()
-        && IsExternalDamageToGrabber(ped, event)
-        && !IsScriptedEscapeDamageToGrabber(m_pContext, ped, event)) {
-        m_pContext->Abort(CGrabContext::eGrabEndReason::GRABBER_DAMAGED);
+    const bool isDamaged = IsExternalDamageToGrabber(ped, event)
+        && !IsScriptedEscapeDamageToGrabber(m_pContext, ped, event);
+    if (m_pContext && !m_pContext->HasEnded() && (isDamaged || IsGrabberLosingGround(event))) {
+        m_pContext->Abort(isDamaged
+            ? CGrabContext::eGrabEndReason::GRABBER_DAMAGED
+            : CGrabContext::eGrabEndReason::ATTACKER_ABORTED);
 
         if (m_pSubTask) {
             m_pSubTask->MakeAbortable(ped, priority, event);
@@ -362,7 +373,8 @@ CTask* CTaskComplexGrab::ControlSubTask(CPed* ped)
     const auto phase = m_pContext->GetPhase();
     if (phase == CGrabContext::eGrabPhase::RELEASING || phase == CGrabContext::eGrabPhase::FINISHED) {
         if (m_pContext->GetEndReason() == CGrabContext::eGrabEndReason::MANUAL_RELEASE && ped && ped->m_pRwClump) {
-            GrabAnimations::EnsureBaseAnimation(ped);
+            // Ease out of the hold, an instant blend would drop the arms in one frame
+            GrabAnimations::EnsureBaseAnimation(ped, 4.0f);
 
             if (CAnimBlendHierarchy* hier = GrabAnimations::GetAnimation(GrabAnimations::ANIM_GRAB_RELEASE)) {
                 if (auto* releaseAnimation = CAnimManager::BlendAnimation(
@@ -371,7 +383,7 @@ CTask* CTaskComplexGrab::ControlSubTask(CPed* ped)
                     ANIMATION_PARTIAL | ANIMATION_FREEZE_LAST_FRAME,
                     8.0f
                 )) {
-                    releaseAnimation->m_fSpeed = 1.2f;
+                    releaseAnimation->m_fSpeed = GrabAnimations::RELEASE_ANIM_SPEED;
                     releaseAnimation->SetFinishCallback([](CAnimBlendAssociation* anim, void*) {
                         if (anim) {
                             anim->m_fBlendDelta = -8.0f;

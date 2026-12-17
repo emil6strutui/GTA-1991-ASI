@@ -57,6 +57,15 @@ bool CTaskSimpleGrabReach::ProcessPed(CPed* ped)
         return true;
     }
 
+    if (m_bAnimFinished) {
+        // The hold places the victim by the grabber's heading, so it must match.
+        // Checked before the phase: our finish callback can already have moved it on.
+        ped->m_fHeadingCurrent = m_pContext->GetGrabHeading();
+        ped->m_fHeadingGoal = ped->m_fHeadingCurrent;
+        m_bFinished = true;
+        return true;
+    }
+
     const auto phase = m_pContext->GetPhase();
     if (phase != CGrabContext::eGrabPhase::REACHING) {
         m_bFinished = true;
@@ -71,12 +80,6 @@ bool CTaskSimpleGrabReach::ProcessPed(CPed* ped)
         return true;
     }
 
-    if (m_bAnimFinished) {
-        ped->m_fHeadingGoal = ped->m_fHeadingCurrent;
-        m_bFinished = true;
-        return true;
-    }
-
     // Load animations if needed
     if (!m_bAnimsReferenced && !GrabAnimations::LoadAnimations(m_bAnimsReferenced)) {
         return false;  // Still loading
@@ -84,30 +87,35 @@ bool CTaskSimpleGrabReach::ProcessPed(CPed* ped)
 
     // Start animation on first process
     if (!m_bStarted) {
-        StartAnimation(ped);
         m_bStarted = true;
+        if (!StartAnimation(ped)) {
+            // No finish callback will come, so signal completion here or the
+            // reach phase never ends.
+            m_bFinished = true;
+            m_pContext->OnGrabberReachComplete();
+            return true;
+        }
     }
 
-    // Lock ped rotation during reach
-    ped->m_fHeadingGoal = ped->m_fHeadingCurrent;
+    // Turn to face the victim; CPed::CalculateNewVelocity does the rotation
+    ped->m_fHeadingGoal = m_pContext->GetGrabHeading();
 
     return false;
 }
 
-void CTaskSimpleGrabReach::StartAnimation(CPed* ped)
+bool CTaskSimpleGrabReach::StartAnimation(CPed* ped)
 {
     if (!ped || !ped->m_pRwClump || !m_pContext) {
-        m_bFinished = true;
-        return;
+        return false;
     }
 
     CAnimBlendHierarchy* hier = GrabAnimations::GetAnimation(GrabAnimations::ANIM_GRAB);
     if (!hier) {
-        m_bFinished = true;
-        return;
+        return false;
     }
 
     float skipAmount = m_pContext->GetAnimationSkip();
+    GrabAnimations::FadeOutPartialAnimations(ped, GrabAnimations::START_BLEND_DELTA);
     m_pAnim = CAnimManager::BlendAnimation(
         ped->m_pRwClump, 
         hier, 
@@ -126,9 +134,10 @@ void CTaskSimpleGrabReach::StartAnimation(CPed* ped)
         }
         
         m_pAnim->SetFinishCallback(AnimFinishedCB, this);
-    } else {
-        m_bFinished = true;
+        return true;
     }
+
+    return false;
 }
 
 void CTaskSimpleGrabReach::Cleanup()

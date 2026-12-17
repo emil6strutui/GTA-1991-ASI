@@ -4,7 +4,7 @@
 
 #include <plugin.h>
 #include <CAnimManager.h>
-#include <CWeaponInfo.h>
+#include <CTaskSimpleFight.h>
 #include <numbers>
 #include <cmath>
 
@@ -19,6 +19,19 @@ static const char* GetGrabberAnimationName(CGrabContext::eGrabAction action) {
     default:
         return nullptr;
     }
+}
+
+// Damage of the first hit of the basic fist combo in melee.dat, scaled by the
+// player's muscle stat and adrenaline like any other punch. CWeaponInfo can't be
+// used here: weapon.dat has no damage value for melee weapons, so it is always 0.
+static float GetJabDamage(CPed* attacker) {
+    // CTaskSimpleFight::GetStrikeDamage only reads the combo and the move.
+    alignas(CTaskSimpleFight) uint8_t fightBuffer[sizeof(CTaskSimpleFight)] = {};
+    auto* fight = reinterpret_cast<CTaskSimpleFight*>(fightBuffer);
+    fight->m_nComboSet = STYLE_STANDARD;
+    fight->m_nCurrentMove = 0;
+
+    return plugin::CallMethodAndReturn<float, 0x61C740, CTaskSimpleFight*, CPed*>(fight, attacker);
 }
 
 CTaskSimpleGrabbedHit::CTaskSimpleGrabbedHit(GrabContextPtr context, CGrabContext::eGrabAction hitType)
@@ -105,8 +118,14 @@ bool CTaskSimpleGrabbedHit::ProcessPed(CPed* ped)
 
     // Start animation on first process
     if (!m_bStarted) {
-        StartAnimation(ped);
         m_bStarted = true;
+        if (!StartAnimation(ped)) {
+            // No finish callback will come, so signal completion here or the
+            // action phase never ends.
+            m_bFinished = true;
+            m_pContext->OnVictimActionComplete();
+            return true;
+        }
     }
 
     // Check if the grabber signalled that the hit connected
@@ -134,23 +153,20 @@ bool CTaskSimpleGrabbedHit::SetPedPosition(CPed* ped)
     return true;
 }
 
-void CTaskSimpleGrabbedHit::StartAnimation(CPed* ped)
+bool CTaskSimpleGrabbedHit::StartAnimation(CPed* ped)
 {
     if (!ped || !ped->m_pRwClump) {
-        m_bFinished = true;
-        return;
+        return false;
     }
 
     const char* animName = GetAnimationName();
     if (!animName) {
-        m_bFinished = true;
-        return;
+        return false;
     }
 
     CAnimBlendHierarchy* hier = GrabAnimations::GetAnimation(animName);
     if (!hier) {
-        m_bFinished = true;
-        return;
+        return false;
     }
 
     m_pAnim = CAnimManager::BlendAnimation(
@@ -169,9 +185,10 @@ void CTaskSimpleGrabbedHit::StartAnimation(CPed* ped)
         }
 
         m_pAnim->SetFinishCallback(AnimFinishedCB, this);
-    } else {
-        m_bFinished = true;
+        return true;
     }
+
+    return false;
 }
 
 void CTaskSimpleGrabbedHit::CheckDamageTrigger(CPed* ped)
@@ -192,21 +209,24 @@ void CTaskSimpleGrabbedHit::CheckDamageTrigger(CPed* ped)
         return;
     }
 
-    if (m_pContext->RecordJabHitAndCheckEscape()) {
+    CPostGrabReaction::ApplyDamageWithoutReaction(
+        ped,
+        grabber,
+        GetJabDamage(grabber),
+        CPostGrabReaction::kPedPieceMidsection,
+        true
+    );
+
+    // End the grab now so the queued death event is not refused next frame.
+    if (ped->m_fHealth <= 0.0f) {
+        m_pContext->Abort(CGrabContext::eGrabEndReason::VICTIM_DIED);
         FinishEarly();
         return;
     }
 
-    CWeaponInfo* weapInfo = CWeaponInfo::GetWeaponInfo(WEAPONTYPE_UNARMED);
-    float damage = weapInfo ? static_cast<float>(weapInfo->m_nDamage) : 5.0f;
-
-    CPostGrabReaction::ApplyDamageWithoutReaction(
-        ped,
-        grabber,
-        damage,
-        CPostGrabReaction::kPedPieceMidsection,
-        true
-    );
+    if (m_pContext->RecordJabHitAndCheckEscape()) {
+        FinishEarly();
+    }
 }
 
 void CTaskSimpleGrabbedHit::FinishEarly()
@@ -260,8 +280,8 @@ void CTaskSimpleGrabbedHit::PositionVictim(CPed* ped) const
     float cosH = std::cos(heading);
     
     CVector victimPos;
-    victimPos.x = grabberPos.x + (-sinH * GrabAnimations::FINAL_OFFSET_FORWARD);
-    victimPos.y = grabberPos.y + (cosH * GrabAnimations::FINAL_OFFSET_FORWARD);
+    victimPos.x = grabberPos.x + (-sinH * m_pContext->GetHoldDistance());
+    victimPos.y = grabberPos.y + (cosH * m_pContext->GetHoldDistance());
     victimPos.z = grabberPos.z + GrabAnimations::OFFSET_Z;
     
     ped->SetPosn(victimPos);
