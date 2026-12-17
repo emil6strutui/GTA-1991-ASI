@@ -170,7 +170,7 @@ public:
         if (m_bAborted) return false;
         if (!m_pGrabber || m_pGrabber->m_fHealth <= 0.0f) return false;
         if (!m_pVictim || m_pVictim->m_fHealth <= 0.0f) return false;
-        if (m_pVictim->m_pVehicle) return false;  // Victim entered vehicle
+        if (m_pVictim->bInVehicle) return false;  // Victim entered vehicle
         return true;
     }
 

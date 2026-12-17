@@ -38,7 +38,7 @@ namespace CGrabSystem
         }
 
         bool IsEscapedVictimEntryValid(CPed* ped) {
-            return ped && ped->m_fHealth > 0.0f && !ped->m_pVehicle && ped->m_pIntelligence;
+            return ped && ped->m_fHealth > 0.0f && !ped->bInVehicle && ped->m_pIntelligence;
         }
 
         void PruneEscapedVictims() {
@@ -215,7 +215,7 @@ namespace CGrabSystem
             return false;
         }
 
-        if (player->m_pVehicle) {
+        if (player->bInVehicle) {
             return false;
         }
 

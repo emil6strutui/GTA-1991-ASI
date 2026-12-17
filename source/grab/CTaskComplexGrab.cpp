@@ -485,7 +485,8 @@ CPed* CTaskComplexGrab::FindValidVictimForGrab(CPed* grabber, float* outDistance
 
         auto* ped = static_cast<CPed*>(entity);
 
-        if (ped->m_fHealth <= 0.0f || ped->m_pVehicle || !ped->m_pIntelligence) {
+        // Not m_pVehicle: the game keeps it set after a ped gets out, e.g. police bikers
+        if (ped->m_fHealth <= 0.0f || ped->bInVehicle || !ped->m_pIntelligence) {
             continue;
         }
 
