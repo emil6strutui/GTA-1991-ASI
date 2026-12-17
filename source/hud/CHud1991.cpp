@@ -850,6 +850,10 @@ namespace CHud1991
         patch::RedirectJump(0x589190, DrawBreathBar);
 
         patch::RedirectJump(0x58D9A0, UpdateWantedDisplay);
+        // WidescreenFix scans for "7A ? 57 6A ? E8". When our ASI is loaded at 0x7Axxxxxx
+        // that matches the end of this jump plus the original bytes after it, and it
+        // overwrites the jump. The function is fully replaced, so clear those bytes.
+        patch::Nop(0x58D9A5, 4);
 
         patch::RedirectJump(0x5832F0, LimitRadarPointToRectangle);
         patch::RedirectJump(0x583480, TransformRadarPointToScreenSpaceWide);
