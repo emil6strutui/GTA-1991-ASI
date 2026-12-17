@@ -149,6 +149,7 @@ xcopy /Y "$(TargetPath)" "$(GTA_SA_DIR)\scripts"
     <ClCompile Include="source\keybindings\CKeybindings.cpp" />
     <ClCompile Include="source\grab\CGrabSystem.cpp" />
     <ClCompile Include="source\grab\GrabHands.cpp" />
+    <ClCompile Include="source\grab\GrabStamina.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source\GInputAPI.h" />
@@ -178,6 +179,7 @@ xcopy /Y "$(TargetPath)" "$(GTA_SA_DIR)\scripts"
     <ClInclude Include="source\keybindings\CKeybindingsConfig.h" />
     <ClInclude Include="source\grab\CGrabSystem.h" />
     <ClInclude Include="source\grab\GrabHands.h" />
+    <ClInclude Include="source\grab\GrabStamina.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

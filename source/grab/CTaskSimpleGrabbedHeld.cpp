@@ -1,4 +1,5 @@
 #include "CTaskSimpleGrabbedHeld.h"
+#include "GrabStamina.h"
 #include "GrabAnimations.h"
 
 #include <plugin.h>
@@ -92,6 +93,11 @@ bool CTaskSimpleGrabbedHeld::ProcessPed(CPed* ped)
     // Start idle animation if not playing
     if (!m_pAnim) {
         StartIdleAnimation(ped);
+    }
+
+    // The victim struggles harder the closer they are to breaking free
+    if (m_pAnim) {
+        m_pAnim->m_fSpeed = 1.0f + GrabStamina::GetBreakFreeRisk();
     }
 
     return false;

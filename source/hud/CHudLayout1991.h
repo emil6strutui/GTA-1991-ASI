@@ -35,6 +35,7 @@ struct CHudLayout1991 {
     CRGBA staminaFG = CRGBA(204, 168, 40, 255);
     CRGBA staminaBG = CRGBA(84, 68, 16, 180);
     CRGBA staminaExhaustedFG = CRGBA(122, 104, 48, 255); // recovering, can't start a sprint yet
+    CRGBA staminaWarningFG = CRGBA(226, 84, 44, 255);    // flashes while a grabbed ped may break free
     CRGBA healthFG = CRGBA(0, 104, 131, 255);
     CRGBA healthBG = CRGBA(0, 52, 54, 180);
     CRGBA armorFG = CRGBA(225, 225, 225, 255);

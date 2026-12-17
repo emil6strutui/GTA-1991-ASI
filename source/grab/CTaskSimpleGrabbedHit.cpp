@@ -3,6 +3,7 @@
 #include "GrabAnimations.h"
 
 #include <plugin.h>
+#include "GrabStamina.h"
 #include <CAnimManager.h>
 #include <CTaskSimpleFight.h>
 #include <numbers>
@@ -224,7 +225,7 @@ void CTaskSimpleGrabbedHit::CheckDamageTrigger(CPed* ped)
         return;
     }
 
-    if (m_pContext->RecordJabHitAndCheckEscape()) {
+    if (GrabStamina::OnJabHit(*m_pContext)) {
         FinishEarly();
     }
 }

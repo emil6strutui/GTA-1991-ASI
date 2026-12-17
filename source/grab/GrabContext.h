@@ -68,7 +68,6 @@ public:
     static constexpr eTaskType TASK_SIMPLE_GRABBED_HIT = static_cast<eTaskType>(9008);
     static constexpr eTaskType TASK_SIMPLE_GRAB_ESCAPE = static_cast<eTaskType>(9009);
     static constexpr eTaskType TASK_SIMPLE_GRABBED_ESCAPE = static_cast<eTaskType>(9010);
-    static constexpr uint8_t ESCAPE_JAB_THRESHOLD = 3;
 
 private:
     CPed* m_pGrabber = nullptr;
@@ -100,14 +99,12 @@ private:
     bool m_bHitConnected = false;
     bool m_bGrabberActionComplete = false;
     bool m_bVictimActionComplete = false;
-    bool m_bEscapePending = false;
     bool m_bEscapeRequestedOnHold = false;
     bool m_bEscapeStarted = false;
     bool m_bEscapeImpactTriggered = false;
     bool m_bIgnoredCollisionOverridden = false;
     bool m_bVictimCollisionRestorePending = false;
     bool m_bVictimWasCollidable = false;
-    uint8_t m_nJabHitsThisGrab = 0;
     uint8_t m_nVictimCollisionDisableRefs = 0;
 
 public:
@@ -206,23 +203,6 @@ public:
         return false;
     }
 
-    [[nodiscard]] bool RecordJabHitAndCheckEscape() {
-        if (HasEnded() || m_currentAction != eGrabAction::JAB) {
-            return false;
-        }
-
-        if (m_nJabHitsThisGrab < 0xFF) {
-            ++m_nJabHitsThisGrab;
-        }
-
-        if (m_nJabHitsThisGrab >= ESCAPE_JAB_THRESHOLD && ArePedsValid()) {
-            m_bEscapePending = true;
-            return true;
-        }
-
-        return false;
-    }
-
     // Action management
     void RequestAction(eGrabAction action) {
         if (!HasEnded() && m_phase == eGrabPhase::HOLDING) {
@@ -237,6 +217,7 @@ public:
         }
     }
 
+    // The victim breaks free as soon as the hold allows it, after a jab in progress
     void RequestEscapeOnHold() {
         if (!HasEnded()) {
             m_bEscapeRequestedOnHold = true;
@@ -249,7 +230,7 @@ public:
             && m_currentAction == eGrabAction::NONE
             && m_pendingAction == eGrabAction::NONE
             && !m_bEscapeStarted
-            && (m_bEscapePending || m_bEscapeRequestedOnHold);
+            && m_bEscapeRequestedOnHold;
     }
 
     bool TryRequestEscape() {
@@ -257,7 +238,6 @@ public:
             return false;
         }
 
-        m_bEscapePending = false;
         m_bEscapeRequestedOnHold = false;
         RequestAction(eGrabAction::ESCAPE);
         return true;
@@ -275,8 +255,7 @@ public:
     [[nodiscard]] bool IsEscapeInProgress() const { return m_bEscapeStarted && !HasEnded(); }
     [[nodiscard]] bool IsEscapePendingOrInProgress() const {
         return !HasEnded()
-            && (m_bEscapePending
-                || m_bEscapeRequestedOnHold
+            && (m_bEscapeRequestedOnHold
                 || m_bEscapeStarted
                 || m_pendingAction == eGrabAction::ESCAPE
                 || m_currentAction == eGrabAction::ESCAPE);

@@ -2,6 +2,7 @@
 #include "CHud1991.h"
 #include "CHudLayout1991.h"
 #include "CDrawing1991.h"
+#include "GrabStamina.h"
 
 #include <CHud.h>
 #include <CWorld.h>
@@ -704,8 +705,11 @@ namespace CHud1991
         // Same test as CPlayerPed::ControlButtonSprint (0x60A610)
         bool canSprint = energy > 0.0f || player->m_pPlayerData->m_fMoveSpeed > 0.0f;
 
-        DrawStatBar(0, (energy - minEnergy) / (maxEnergy - minEnergy) * 100.0f,
-                    canSprint ? HudLayout.staminaFG : HudLayout.staminaExhaustedFG, HudLayout.staminaBG);
+        CRGBA fill = canSprint ? HudLayout.staminaFG : HudLayout.staminaExhaustedFG;
+        if (GrabStamina::GetBreakFreeRisk() > 0.0f && (CTimer::m_FrameCounter & 8))
+            fill = HudLayout.staminaWarningFG;
+
+        DrawStatBar(0, (energy - minEnergy) / (maxEnergy - minEnergy) * 100.0f, fill, HudLayout.staminaBG);
     }
 
     static void DrawHealthBar(int playerId)

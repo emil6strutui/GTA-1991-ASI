@@ -2,6 +2,7 @@
 #include "CTaskComplexGrab.h"
 #include "GrabContext.h"
 #include "GrabHands.h"
+#include "GrabStamina.h"
 
 #include <plugin.h>
 #include <CPad.h>
@@ -10,8 +11,6 @@
 #include <CTaskManager.h>
 #include <CWeaponInfo.h>
 #include <CWorld.h>
-#include <algorithm>
-#include <list>
 
 using namespace plugin;
 
@@ -22,43 +21,10 @@ namespace CGrabSystem
         uint32_t s_lastGrabReleaseTime = 0;
         GrabContextPtr s_releasedGrab;  // its destructor lets the two peds collide again
 
-        std::list<CPed*> s_escapedVictims;
-
-        void RegisterPedReference(CPed*& ped) {
-            if (ped) {
-                ped->RegisterReference(reinterpret_cast<CEntity**>(&ped));
-            }
-        }
-
-        void CleanUpPedReference(CPed*& ped) {
-            if (ped) {
-                ped->CleanUpOldReference(reinterpret_cast<CEntity**>(&ped));
-                ped = nullptr;
-            }
-        }
-
-        bool IsEscapedVictimEntryValid(CPed* ped) {
-            return ped && ped->m_fHealth > 0.0f && !ped->bInVehicle && ped->m_pIntelligence;
-        }
-
-        void PruneEscapedVictims() {
-            for (auto it = s_escapedVictims.begin(); it != s_escapedVictims.end();) {
-                if (!IsEscapedVictimEntryValid(*it)) {
-                    CleanUpPedReference(*it);
-                    it = s_escapedVictims.erase(it);
-                } else {
-                    ++it;
-                }
-            }
-        }
-
-        void ClearEscapeState() {
-            for (auto& ped : s_escapedVictims) {
-                CleanUpPedReference(ped);
-            }
-            s_escapedVictims.clear();
+        void ResetState() {
             s_releasedGrab.reset();
             GrabHands::Reset();
+            GrabStamina::Reset();
         }
 
         bool IsGrabStartCoolingDown() {
@@ -136,29 +102,6 @@ namespace CGrabSystem
         s_debugCountdown = frames;
     }
 
-    void RegisterEscapedVictim(CPed* ped) {
-        if (!IsEscapedVictimEntryValid(ped)) {
-            return;
-        }
-
-        PruneEscapedVictims();
-        if (std::find(s_escapedVictims.begin(), s_escapedVictims.end(), ped) != s_escapedVictims.end()) {
-            return;
-        }
-
-        s_escapedVictims.push_back(ped);
-        RegisterPedReference(s_escapedVictims.back());
-    }
-
-    bool HasEscapedVictim(CPed* ped) {
-        if (!ped) {
-            return false;
-        }
-
-        PruneEscapedVictims();
-        return std::find(s_escapedVictims.begin(), s_escapedVictims.end(), ped) != s_escapedVictims.end();
-    }
-
     static CPlayerPed* GetPlayer() {
         return FindPlayerPed(0);
     }
@@ -224,6 +167,10 @@ namespace CGrabSystem
         }
 
         if (!IsPlayerAimingForGrab(player)) {
+            return false;
+        }
+
+        if (!GrabStamina::CanStartGrab(player)) {
             return false;
         }
 
@@ -310,11 +257,11 @@ namespace CGrabSystem
 
     static void OnGameProcess()
     {
-        PruneEscapedVictims();
-
         CPlayerPed* grabber = GetPlayer();
         const auto* activeGrab = GetPlayerGrabTask(grabber);
-        GrabHands::Update(grabber, activeGrab ? activeGrab->GetContext().get() : nullptr);
+        CGrabContext* context = activeGrab ? activeGrab->GetContext().get() : nullptr;
+        GrabHands::Update(grabber, context);
+        GrabStamina::Update(grabber, context);
 
         if (s_releasedGrab && !s_releasedGrab->IsPushSeparatingPeds()) {
             s_releasedGrab.reset();
@@ -403,7 +350,7 @@ namespace CGrabSystem
 
     void InstallHooks() {
         Events::gameProcessEvent += OnGameProcess;
-        Events::reInitGameEvent += ClearEscapeState;
-        Events::shutdownRwEvent.before += ClearEscapeState;
+        Events::reInitGameEvent += ResetState;
+        Events::shutdownRwEvent.before += ResetState;
     }
 }

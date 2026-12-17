@@ -551,10 +551,7 @@ bool CTaskComplexGrab::InitializeGrab(CPed* grabber)
 
     // Create shared context
     m_pContext = CGrabContext::Create(grabber, victim, distance);
-    if (m_pContext && CGrabSystem::HasEscapedVictim(victim)) {
-        m_pContext->RequestEscapeOnHold();
-    }
-    
+
     return m_pContext != nullptr;
 }
 

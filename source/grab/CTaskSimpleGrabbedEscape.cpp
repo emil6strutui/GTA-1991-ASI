@@ -1,5 +1,4 @@
 #include "CTaskSimpleGrabbedEscape.h"
-#include "CGrabSystem.h"
 #include "GrabAnimations.h"
 
 #include <plugin.h>
@@ -172,7 +171,6 @@ void CTaskSimpleGrabbedEscape::TriggerEscapeImpact(CPed* ped)
 
     m_bImpactTriggered = true;
     m_pContext->OnEscapeImpact();
-    CGrabSystem::RegisterEscapedVictim(ped);
     m_pContext->Release(CGrabContext::eGrabEndReason::VICTIM_ESCAPED);
 }
 
